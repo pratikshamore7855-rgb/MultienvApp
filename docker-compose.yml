@@ -1,0 +1,67 @@
+
+services:
+
+  dev-db:
+    image: mongo:7.0
+    container_name: dev-db
+    restart: unless-stopped
+    volumes:
+      - dev_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  prod-db:
+    image: mongo:7.0
+    container_name: prod-db
+    restart: unless-stopped
+    volumes:
+      - prod_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend-dev:
+    build:
+      context: ./backend/dev
+    container_name: backend-dev
+    restart: unless-stopped
+    env_file:
+      - ./backend/dev/.env
+    ports:
+      - "3001:3001"
+    depends_on:
+      dev-db:
+        condition: service_healthy
+
+  backend-prod:
+    build:
+      context: ./backend/prod
+    container_name: backend-prod
+    restart: unless-stopped
+    env_file:
+      - ./backend/prod/.env
+    ports:
+      - "3002:3002"
+    depends_on:
+      prod-db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend-dev
+      - backend-prod
+
+volumes:
+  dev_data:
+  prod_data:
